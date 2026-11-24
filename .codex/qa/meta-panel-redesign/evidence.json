@@ -1,0 +1,59 @@
+{
+  "contract": "MetaWellness operations panel keeps existing routes, roles, and actions while adopting a clinical editorial control-room design with neutral silver, charcoal, and periwinkle; no green; actual MetaWellness logo; responsive navigation.",
+  "targetViewports": [
+    "390x844",
+    "768x1024",
+    "1440x1000"
+  ],
+  "accessibility": {
+    "status": "pass",
+    "evidence": "Lighthouse snapshot on populated Orders scored 100 accessibility; the closed mobile drawer is inert and aria-hidden, and Escape closes it."
+  },
+  "responsive": {
+    "status": "pass",
+    "evidence": "Rendered and inspected 390x844, 768x1024, and 1440x1000 with no page-level horizontal overflow; the sidebar changes to an accessible drawer below 1024px."
+  },
+  "contentStates": {
+    "loading": {
+      "status": "pass",
+      "evidence": "The dashboard skeleton retains the grid and card hierarchy while stats load."
+    },
+    "empty": {
+      "status": "pass",
+      "evidence": "Dashboard and Orders retain section-local no-data states such as No orders, No expenses, and No domicile data."
+    },
+    "error": {
+      "status": "pass",
+      "evidence": "Existing toast and API error paths remain intact; invalid access codes stay on the branded gate and announce Access denied."
+    },
+    "partial": {
+      "status": "pass",
+      "evidence": "Finance, product economics, expenses, and live-order sections render independently from optional response arrays."
+    },
+    "success": {
+      "status": "pass",
+      "evidence": "The QA access-code flow reached the populated dashboard and Orders using local test credentials."
+    },
+    "permission": {
+      "status": "pass",
+      "evidence": "Unauthenticated routes remain gated and role-based sidebar groups remain filtered for root and admin roles."
+    }
+  },
+  "renderedEvidence": [
+    {
+      "viewport": "390x844",
+      "artifact": "dashboard-390x844.png",
+      "observation": "Mobile layout uses a compact header and single-column financial cards; the drawer is off-canvas without horizontal overflow."
+    },
+    {
+      "viewport": "768x1024",
+      "artifact": "orders-768x1024.png",
+      "observation": "Tablet Orders view preserves overview metrics, date controls, and chart hierarchy with touch-sized actions."
+    },
+    {
+      "viewport": "1440x1000",
+      "artifact": "dashboard-1440x1000.png",
+      "observation": "Desktop dashboard shows the MetaWellness wordmark, grouped navigation, eight finance cards, and balanced editorial spacing."
+    }
+  ]
+}

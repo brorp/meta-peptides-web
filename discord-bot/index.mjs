@@ -3,47 +3,41 @@ import { BotApiError, requestFile, requestJson } from "./api-client.mjs";
 import { COMMAND_SPECS, getCommandSpec } from "./commands.mjs";
 import { splitMessage } from "./format.mjs";
 import { CommandInputError, parseCommandMessage } from "./parser.mjs";
+import { loadProfiles } from "./profiles.mjs";
 import { WaControlError, createWaControl } from "./wa-control.mjs";
 
-const REQUIRED_ENV = [
-  "DISCORD_BOT_TOKEN",
-  "DISCORD_GUILD_ID",
-  "DISCORD_ALLOWED_CHANNEL_IDS",
-  "DISCORD_DIRECTORS_CHANNEL_IDS",
-  "DISCORD_BOT_API_SECRET",
-  "METAWELLNESS_API_BASE_URL",
-];
-
-const missing = REQUIRED_ENV.filter((key) => !String(process.env[key] || "").trim());
+// One process serves every configured Discord server (profiles.mjs): Meta
+// Wellness (DISCORD_*) and, when TPC_DISCORD_GUILD_ID is set, The Peptides
+// Company (TPC_*). Same commands; each server writes to its own database.
+const { profiles, missing } = loadProfiles();
+if (!String(process.env.DISCORD_BOT_TOKEN || "").trim()) missing.unshift("DISCORD_BOT_TOKEN");
 if (missing.length) {
   console.error(`[bot] Env belum diisi: ${missing.join(", ")}. Lihat discord-bot/env.example.`);
   process.exit(1);
 }
 
-const parseIds = (value) =>
-  new Set(String(value || "").split(",").map((item) => item.trim()).filter(Boolean));
+// Servers without a WhatsApp listener on this VPS answer !wa* commands with
+// a clear message instead of controlling another company's listener.
+const noWaListener = () =>
+  Promise.reject(new WaControlError("Server Discord ini belum punya WhatsApp listener."));
+const NO_WA_LISTENER = Object.fromEntries(
+  ["status", "login", "logout", "restart", "run", "contacts"].map((method) => [method, noWaListener]),
+);
+const profilesByGuild = new Map(
+  profiles.map((profile) => {
+    const wa =
+      profile.waSocketPath === null
+        ? NO_WA_LISTENER
+        : createWaControl(profile.waSocketPath ? { socketPath: profile.waSocketPath } : {});
+    return [profile.guildId, { ...profile, wa }];
+  }),
+);
 
-const guildId = String(process.env.DISCORD_GUILD_ID).trim();
-const directorChannels = parseIds(process.env.DISCORD_DIRECTORS_CHANNEL_IDS);
-// Optional: channel(s) for !walogin, !wastatus, ... (WhatsApp listener).
-const waSettingsChannels = parseIds(process.env.DISCORD_WA_SETTINGS_CHANNEL_IDS);
-// Director and WhatsApp settings channels are always allowed, even if not
-// repeated in the list.
-const allowedChannels = new Set([
-  ...parseIds(process.env.DISCORD_ALLOWED_CHANNEL_IDS),
-  ...directorChannels,
-  ...waSettingsChannels,
-]);
-const waControl = createWaControl();
-const config = {
-  brandName: process.env.INVOICE_BRAND_NAME || "MetaPeptides",
-  paymentInfo: String(process.env.INVOICE_PAYMENT_INFO || "").replace(/\\n/g, "\n").trim(),
-};
-
-function createContext(message, parsed, name, spec) {
+function createContext(message, parsed, name, spec, profile) {
   const command = name.slice(1);
+  const { api: apiTarget, config, wa: waControl } = profile;
   const request = (method, path, { json, query } = {}) =>
-    requestJson(path, { method, json, query, message, command });
+    requestJson(path, { method, json, query, message, command, api: apiTarget });
   const quiet = { allowedMentions: { parse: [], repliedUser: false } };
 
   const reply = async (content, files = []) => {
@@ -61,6 +55,7 @@ function createContext(message, parsed, name, spec) {
     parsed,
     name,
     spec,
+    profile: profile.key,
     config,
     reply,
     send: reply,
@@ -78,7 +73,7 @@ function createContext(message, parsed, name, spec) {
       post: (path, json) => request("POST", path, { json }),
       patch: (path, json) => request("PATCH", path, { json }),
       file: (path, options = {}) =>
-        requestFile(path, { method: "GET", query: options.query, message, command }),
+        requestFile(path, { method: "GET", query: options.query, message, command, api: apiTarget }),
     },
   };
 }
@@ -108,11 +103,18 @@ const client = new Client({
 });
 
 client.once(Events.ClientReady, (readyClient) => {
-  console.log(`[bot] Online sebagai ${readyClient.user.tag}. Channel aktif: ${allowedChannels.size}, channel direksi: ${directorChannels.size}, channel WhatsApp settings: ${waSettingsChannels.size}.`);
+  console.log(`[bot] Online sebagai ${readyClient.user.tag}.`);
+  for (const profile of profilesByGuild.values()) {
+    const joined = readyClient.guilds.cache.has(profile.guildId) ? "" : " ⚠️ bot belum ada di server ini";
+    console.log(`[bot] ${profile.label} (guild ${profile.guildId}) → ${profile.api.baseUrl}. Channel aktif: ${profile.allowedChannels.size}, channel direksi: ${profile.directorChannels.size}, channel WhatsApp settings: ${profile.waSettingsChannels.size}.${joined}`);
+  }
 });
 
 client.on(Events.MessageCreate, async (message) => {
-  if (message.author.bot || message.guildId !== guildId) return;
+  if (message.author.bot) return;
+  const profile = profilesByGuild.get(message.guildId);
+  if (!profile) return;
+  const { allowedChannels, directorChannels, waSettingsChannels } = profile;
   if (!message.content.trimStart().startsWith("!")) return;
 
   const firstWord = message.content.trim().split(/\s+/)[0].toLowerCase();
@@ -125,16 +127,17 @@ client.on(Events.MessageCreate, async (message) => {
     return;
   }
   if (spec.waSettingsOnly && !waSettingsChannels.has(message.channelId)) {
-    const hint = waSettingsChannels.size ? "" : " Isi `DISCORD_WA_SETTINGS_CHANNEL_IDS` di discord-bot/.env dulu.";
+    const envName = profile.key === "meta" ? "DISCORD_WA_SETTINGS_CHANNEL_IDS" : `${profile.key.toUpperCase()}_DISCORD_WA_SETTINGS_CHANNEL_IDS`;
+    const hint = waSettingsChannels.size ? "" : ` Isi \`${envName}\` di discord-bot/.env dulu.`;
     await message.reply({ content: `🔒 ${firstWord} hanya bisa dipakai di channel whatsapp-settings.${hint}`, ...quiet });
     return;
   }
 
   try {
     const parsed = parseCommandMessage(message.content, getCommandSpec);
-    const context = createContext(message, parsed, firstWord, spec);
+    const context = createContext(message, parsed, firstWord, spec, profile);
     await message.channel.sendTyping().catch(() => {});
-    console.log(`[bot] ${message.author.username} #${message.channelId}: ${firstWord}`);
+    console.log(`[bot] [${profile.key}] ${message.author.username} #${message.channelId}: ${firstWord}`);
     await spec.handler(context);
   } catch (error) {
     const text = formatError(error, firstWord);

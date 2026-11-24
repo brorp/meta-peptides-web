@@ -1,0 +1,302 @@
+.meta-admin {
+    --background: 230 12% 95%;
+    --foreground: 240 7% 12%;
+    --card: 230 14% 98%;
+    --card-foreground: 240 7% 12%;
+    --popover: 230 14% 98%;
+    --popover-foreground: 240 7% 12%;
+    --primary: 240 7% 12%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 230 9% 91%;
+    --secondary-foreground: 240 7% 15%;
+    --muted: 230 9% 91%;
+    --muted-foreground: 235 4% 43%;
+    --accent: 224 100% 76%;
+    --accent-foreground: 224 30% 13%;
+    --destructive: 4 68% 48%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 230 7% 82%;
+    --input: 230 7% 76%;
+    --ring: 224 82% 68%;
+    --admin-signal: #83a3ff;
+    --admin-ink: #1d1d21;
+    --admin-silver: #eef0f5;
+    --admin-line: rgba(29, 29, 33, 0.14);
+    color: hsl(var(--foreground));
+    font-feature-settings: "ss01" 1, "cv02" 1;
+}
+
+.meta-admin * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(29, 29, 33, 0.24) transparent;
+}
+
+.meta-admin *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+.meta-admin *::-webkit-scrollbar-thumb {
+    background: rgba(29, 29, 33, 0.22);
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-clip: padding-box;
+}
+
+.meta-admin :where(button, a, input, select, textarea):focus-visible {
+    outline: 2px solid var(--admin-signal);
+    outline-offset: 2px;
+}
+
+.admin-workspace {
+    background:
+        radial-gradient(circle at 77% 0%, rgba(131, 163, 255, 0.1), transparent 26rem),
+        linear-gradient(135deg, rgba(255, 255, 255, 0.55), transparent 28rem),
+        hsl(var(--background));
+}
+
+.admin-sidebar {
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.05), transparent 32%),
+        #1d1d21;
+    box-shadow: 24px 0 70px rgba(14, 14, 18, 0.09);
+}
+
+.admin-sidebar::after {
+    position: absolute;
+    right: -1px;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    content: "";
+    background: linear-gradient(180deg, var(--admin-signal), rgba(255, 255, 255, 0.06) 24%, rgba(255, 255, 255, 0.06));
+}
+
+.admin-nav-link {
+    position: relative;
+}
+
+.admin-nav-link[aria-current="page"]::before {
+    position: absolute;
+    left: 0;
+    top: 0.65rem;
+    bottom: 0.65rem;
+    width: 2px;
+    border-radius: 999px;
+    content: "";
+    background: var(--admin-signal);
+    box-shadow: 0 0 16px rgba(131, 163, 255, 0.46);
+}
+
+.admin-topbar {
+    background: rgba(247, 247, 251, 0.84);
+    border-color: var(--admin-line);
+    backdrop-filter: blur(18px) saturate(130%);
+}
+
+.admin-main {
+    background-image:
+        linear-gradient(rgba(29, 29, 33, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(29, 29, 33, 0.025) 1px, transparent 1px);
+    background-size: 32px 32px;
+}
+
+.admin-content-shell {
+    width: min(100%, 96rem);
+    margin-inline: auto;
+}
+
+.admin-page-title {
+    font-size: clamp(2.35rem, 5vw, 4.75rem);
+    line-height: 0.92;
+    letter-spacing: -0.065em;
+    font-weight: 550;
+}
+
+.admin-kicker {
+    font-size: 0.68rem;
+    line-height: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: hsl(var(--muted-foreground));
+}
+
+.admin-signal-dot {
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    background: var(--admin-signal);
+    box-shadow: 0 0 0 4px rgba(131, 163, 255, 0.16);
+}
+
+.meta-admin main :where(.bg-card.border.border-border.rounded-2xl) {
+    border-color: var(--admin-line);
+    background: rgba(252, 252, 255, 0.92);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 18px 50px rgba(27, 27, 31, 0.045);
+}
+
+.meta-admin main :where(.rounded-xl, .rounded-2xl) {
+    --tw-ring-color: rgba(131, 163, 255, 0.3);
+}
+
+.meta-admin main :where(input, select, textarea) {
+    min-height: 2.75rem;
+    border-color: rgba(29, 29, 33, 0.18);
+    background-color: rgba(255, 255, 255, 0.88);
+    color: var(--admin-ink);
+}
+
+.meta-admin main :where(input, select, textarea)::placeholder {
+    color: rgba(29, 29, 33, 0.42);
+}
+
+.meta-admin main table thead {
+    background: rgba(29, 29, 33, 0.035);
+}
+
+.meta-admin main table thead th {
+    font-size: 0.67rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.meta-admin main table tbody tr {
+    transition: background-color 160ms ease;
+}
+
+.meta-admin main table tbody tr:hover {
+    background: rgba(131, 163, 255, 0.06);
+}
+
+.meta-admin main > div > h1,
+.meta-admin main > div > div:first-child h1 {
+    letter-spacing: -0.045em;
+}
+
+.admin-stat-card {
+    position: relative;
+    min-height: 10rem;
+    overflow: hidden;
+    border: 1px solid var(--admin-line);
+    border-radius: 1.25rem;
+    background: rgba(252, 252, 255, 0.94);
+    padding: 1.25rem;
+    box-shadow: 0 18px 50px rgba(27, 27, 31, 0.04);
+}
+
+.admin-stat-card::after {
+    position: absolute;
+    right: -2.5rem;
+    bottom: -3.2rem;
+    width: 8rem;
+    height: 8rem;
+    border: 1px solid rgba(29, 29, 33, 0.08);
+    border-radius: 50%;
+    content: "";
+}
+
+.admin-stat-card--primary {
+    color: #f8f9ff;
+    border-color: #1d1d21;
+    background: #1d1d21;
+}
+
+.admin-stat-card--primary::before {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    content: "";
+    background: var(--admin-signal);
+}
+
+.admin-panel {
+    overflow: hidden;
+    border: 1px solid var(--admin-line);
+    border-radius: 1.25rem;
+    background: rgba(252, 252, 255, 0.94);
+    box-shadow: 0 18px 50px rgba(27, 27, 31, 0.04);
+}
+
+.admin-panel-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.25rem;
+    border-bottom: 1px solid var(--admin-line);
+}
+
+.admin-auth-shell {
+    min-height: 100dvh;
+    background:
+        radial-gradient(circle at 82% 18%, rgba(131, 163, 255, 0.18), transparent 24rem),
+        linear-gradient(105deg, #e9eaf0 0 55%, #1d1d21 55% 100%);
+}
+
+/* Keep the operations palette entirely cool-toned, including legacy success utilities. */
+.meta-admin :where([class*="text-green-"], [class*="text-emerald-"]) {
+    color: #6f8bd8 !important;
+}
+
+.meta-admin :where([class*="bg-green-"], [class*="bg-emerald-"]) {
+    background-color: rgba(111, 139, 216, 0.12) !important;
+}
+
+.meta-admin :where([class*="border-green-"], [class*="border-emerald-"]) {
+    border-color: rgba(111, 139, 216, 0.28) !important;
+}
+
+.meta-admin :where([class*="accent-green-"]) {
+    accent-color: #6f8bd8 !important;
+}
+
+.admin-auth-grid {
+    min-height: 100dvh;
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(24rem, 0.8fr);
+}
+
+.admin-auth-field {
+    box-shadow: 0 24px 80px rgba(10, 15, 13, 0.16);
+}
+
+@media (max-width: 1023px) {
+    .admin-main {
+        background-size: 24px 24px;
+    }
+}
+
+@media (max-width: 767px) {
+    .admin-auth-shell {
+        background: #e9eaf0;
+    }
+
+    .admin-auth-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .admin-page-title {
+        letter-spacing: -0.055em;
+    }
+
+    .meta-admin main :where(.bg-card.border.border-border.rounded-2xl),
+    .admin-panel,
+    .admin-stat-card {
+        border-radius: 1rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .meta-admin *,
+    .meta-admin *::before,
+    .meta-admin *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}

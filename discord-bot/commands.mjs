@@ -1015,7 +1015,8 @@ async function handleProduct(ctx) {
 async function handleHelp(ctx) {
   const key = String(ctx.parsed.args[0] || "").toLowerCase().replace(/^!?/, "!");
   if (key === "!") {
-    await ctx.send(buildHelpIndex(COMMAND_SPECS));
+    const title = ctx.profile && ctx.profile !== "meta" ? `${ctx.config?.brandName || "TPC"} Bot` : undefined;
+    await ctx.send(buildHelpIndex(COMMAND_SPECS, title ? { title } : {}));
     return;
   }
   const spec = COMMAND_SPECS[key];

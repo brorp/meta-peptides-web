@@ -49,10 +49,10 @@ const ANALYTICS_RANGES = [
     { label: "Custom", value: "custom" },
 ];
 const DOMICILE_COLORS = [
-    "#22c55e",
+    "#7390d8",
     "#f97316",
     "#38bdf8",
-    "#a3e635",
+    "#a78bfa",
     "#eab308",
     "#ec4899",
 ];
@@ -439,6 +439,8 @@ export default function AdminOrdersPage() {
                         <label className="space-y-1.5 text-xs font-medium text-muted-foreground">
                             From
                             <input
+                                id="analytics-date-from"
+                                name="analytics-date-from"
                                 type="date"
                                 value={customDateFrom}
                                 max={customDateTo || undefined}
@@ -449,6 +451,8 @@ export default function AdminOrdersPage() {
                         <label className="space-y-1.5 text-xs font-medium text-muted-foreground">
                             To
                             <input
+                                id="analytics-date-to"
+                                name="analytics-date-to"
                                 type="date"
                                 value={customDateTo}
                                 min={customDateFrom || undefined}
@@ -540,6 +544,7 @@ export default function AdminOrdersPage() {
                                                             (entry, index) => (
                                                                 <Cell
                                                                     key={entry.label}
+                                                                    aria-label={`${entry.label}: ${entry.value} orders`}
                                                                     fill={
                                                                         DOMICILE_COLORS[
                                                                         index %
@@ -659,9 +664,9 @@ export default function AdminOrdersPage() {
                                     </span>
                                 </div>
                                 <div className="space-y-3">
-                                    {(analytics?.topSpenders || []).slice(0, 4).map((spender) => (
+                                    {(analytics?.topSpenders || []).slice(0, 4).map((spender, index) => (
                                         <div
-                                            key={spender.name}
+                                            key={`${spender.name}-${index}`}
                                             className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-card px-3 py-2"
                                         >
                                             <div className="min-w-0">
@@ -719,7 +724,10 @@ export default function AdminOrdersPage() {
                 <div className="relative w-full sm:max-w-sm">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                     <input
+                        id="orders-search"
+                        name="orders-search"
                         type="text"
+                        aria-label="Search orders"
                         placeholder="Search by name, email, or marketplace order no..."
                         value={keyword}
                         onChange={(e) => {
@@ -853,6 +861,9 @@ export default function AdminOrdersPage() {
                                         </td>
                                         <td className="px-5 py-3">
                                             <select
+                                                id={`order-status-${order.id}`}
+                                                name={`order-status-${order.id}`}
+                                                aria-label={`Status for order ${order.id.slice(0, 8)}`}
                                                 value={order.status}
                                                 onClick={(e) => e.stopPropagation()}
                                                 onChange={(e) =>
@@ -890,6 +901,7 @@ export default function AdminOrdersPage() {
                                                         router.push(`/panel-xyz123/orders/${order.id}`);
                                                     }}
                                                     className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                                                    aria-label={`View order ${order.id.slice(0, 8)}`}
                                                 >
                                                     <Eye className="w-4 h-4" />
                                                 </button>

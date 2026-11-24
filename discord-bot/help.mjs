@@ -7,9 +7,9 @@ const GROUP_NOTE = {
   WhatsApp: " (🔒 = khusus channel whatsapp-settings)",
 };
 
-export function buildHelpIndex(specs) {
+export function buildHelpIndex(specs, { title = "Meta Wellness Bot" } = {}) {
   const lines = [
-    "**📘 Meta Wellness Bot — daftar command**",
+    `**📘 ${title} — daftar command**`,
     "Ketik `!help <command>` untuk format lengkap + contoh, misalnya `!help invoice`.",
     "Format umum: baris pertama `!command`, lalu setiap data di baris baru sebagai `field: isi`.",
     "",
