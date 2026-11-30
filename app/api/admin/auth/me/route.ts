@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { getAdminSessionFromCookies } from "@/lib/admin-auth";
+import { getPanelSession } from "@/lib/admin-auth";
 
 export async function GET() {
-    const role = await getAdminSessionFromCookies();
+    const session = await getPanelSession();
 
-    if (!role) {
+    if (!session) {
         return NextResponse.json(
             { success: false, message: "Unauthorized" },
             { status: 401 },
@@ -13,6 +13,6 @@ export async function GET() {
 
     return NextResponse.json({
         success: true,
-        data: { role },
+        data: session,
     });
 }

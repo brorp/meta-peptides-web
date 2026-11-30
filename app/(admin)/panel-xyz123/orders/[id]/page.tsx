@@ -376,6 +376,12 @@ export default function AdminOrderDetailPage({
                         <p className="text-xs text-muted-foreground font-mono mt-0.5">
                             {order.invoice_number || order.id}
                         </p>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            PIC {order.pic_discord_user_id ? order.pic_name || order.pic_discord_user_id : "belum tercatat"}
+                            {order.pic_name && order.pic_discord_user_id && (
+                                <span className="ml-2 font-mono text-xs">{order.pic_discord_user_id}</span>
+                            )}
+                        </p>
                     </div>
                 </div>
                 <StatusBadge status={order.status} />

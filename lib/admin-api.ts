@@ -1,30 +1,33 @@
 import { errorResponse } from "@/lib/api-response";
 import {
-  getAdminSessionFromCookies,
+  getPanelSession,
   type AdminRole,
 } from "@/lib/admin-auth";
 
 export async function requireAdminApiSession(
   allowedRoles: AdminRole[] = ["root", "admin"],
 ) {
-  const role = await getAdminSessionFromCookies();
+  const session = await getPanelSession();
 
-  if (!role) {
+  if (!session) {
     return {
       role: null,
+      session: null,
       response: errorResponse("Unauthorized", 401),
     };
   }
 
-  if (!allowedRoles.includes(role)) {
+  if (!allowedRoles.includes(session.role)) {
     return {
-      role,
+      role: session.role,
+      session: null,
       response: errorResponse("Forbidden", 403),
     };
   }
 
   return {
-    role,
+    role: session.role,
+    session,
     response: null,
   };
 }

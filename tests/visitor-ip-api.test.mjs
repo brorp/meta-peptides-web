@@ -304,7 +304,10 @@ test("proxy captures storefront pages in background without adding an auth round
             },
           }),
         },
-        jose: { jwtVerify: async () => ({ payload: { role } }) },
+        "@/lib/admin-session": {
+          ADMIN_SESSION_COOKIE: "admin-session",
+          verifyAdminSession: async () => role ? { role } : null,
+        },
         "next/server": {
           NextResponse: {
             next: () => ({ kind: "next" }),

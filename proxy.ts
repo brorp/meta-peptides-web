@@ -1,20 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
-import { jwtVerify } from "jose";
+import { ADMIN_SESSION_COOKIE, verifyAdminSession } from "@/lib/admin-session";
 import { NextResponse, type NextRequest, type NextFetchEvent } from "next/server";
 import { shouldLogVisitor } from "@/lib/visitor-ip-core";
 import { recordVisitorRequest } from "@/lib/visitor-ip-logs";
-
-const ADMIN_JWT_SECRET = process.env.ADMIN_JWT_SECRET;
-
-if (!ADMIN_JWT_SECRET && process.env.NODE_ENV === "production") {
-  throw new Error("ADMIN_JWT_SECRET is required in production");
-}
-
-const JWT_SECRET = new TextEncoder().encode(
-  ADMIN_JWT_SECRET || "development-admin-secret-change-me",
-);
-
-type AdminRole = "root" | "admin";
 
 const STAFF_ADMIN_DEFAULT_PATH = "/panel-xyz123/orders";
 
@@ -41,15 +29,9 @@ const STAFF_ADMIN_API_PREFIXES = [
   "/api/admin/cs-daily-reports",
 ];
 
-async function verifyAdminToken(token: string): Promise<AdminRole | null> {
-  try {
-    const { payload } = await jwtVerify(token, JWT_SECRET);
-    return payload.role === "root" || payload.role === "admin"
-      ? payload.role
-      : null;
-  } catch {
-    return null;
-  }
+async function getAdminRole(request: NextRequest) {
+  const token = request.cookies.get(ADMIN_SESSION_COOKIE)?.value;
+  return token ? (await verifyAdminSession(token))?.role : null;
 }
 
 const isAllowedForStaffAdmin = (pathname: string, prefixes: string[]) =>
@@ -63,8 +45,7 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
 
   // --- ADMIN ROUTE PROTECTION ---
   if (pathname.startsWith("/panel-xyz123")) {
-    const session = request.cookies.get("admin-session");
-    const role = session?.value ? await verifyAdminToken(session.value) : null;
+    const role = await getAdminRole(request);
     if (!role) {
       return NextResponse.redirect(new URL("/login-panel", request.url));
     }
@@ -88,8 +69,7 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
 
   // Redirect authenticated admin away from login
   if (pathname.startsWith("/login-panel")) {
-    const session = request.cookies.get("admin-session");
-    const role = session?.value ? await verifyAdminToken(session.value) : null;
+    const role = await getAdminRole(request);
     if (role) {
       return NextResponse.redirect(
         new URL(
@@ -103,8 +83,7 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
 
   // Protect admin API routes
   if (pathname.startsWith("/api/admin") && !pathname.startsWith("/api/admin/auth")) {
-    const session = request.cookies.get("admin-session");
-    const role = session?.value ? await verifyAdminToken(session.value) : null;
+    const role = await getAdminRole(request);
     if (!role) {
       return NextResponse.json(
         { success: false, message: "Unauthorized" },

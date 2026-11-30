@@ -2,35 +2,45 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { ArrowRight, Loader2, LockKeyhole } from "lucide-react";
 import { toast } from "sonner";
 import { api as axios } from "@/lib/axios";
 
 export default function LoginPanelPage() {
-    const router = useRouter();
+    const [mode, setMode] = useState<"directors" | "admin">("directors");
     const [code, setCode] = useState("");
+    const [username, setUsername] = useState("");
+    const [password, setPassword] = useState("");
     const [loading, setLoading] = useState(false);
+    const [error, setError] = useState("");
+    const isAdmin = mode === "admin";
+    const canSubmit = isAdmin ? Boolean(username.trim() && password) : Boolean(code.trim());
+
+    function switchMode() {
+        setMode(isAdmin ? "directors" : "admin");
+        setCode("");
+        setPassword("");
+        setError("");
+    }
 
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault();
-        if (!code.trim()) {
-            toast.error("Please enter the access code");
-            return;
-        }
+        if (!canSubmit || loading) return;
 
+        setError("");
         setLoading(true);
         try {
-            const { data } = await axios.post("/admin/auth/login", { code });
+            const { data } = await axios.post("/admin/auth/login", isAdmin ? { username, password } : { code });
             if (data.success) {
                 toast.success("Access granted");
-                router.push(data.data?.role === "admin" ? "/panel-xyz123/orders" : "/panel-xyz123");
-                router.refresh();
+                window.location.replace(data.data?.role === "admin" ? "/panel-xyz123/orders" : "/panel-xyz123");
             } else {
-                toast.error(data.message || "Access denied");
+                setError(data.message || "Access denied");
             }
-        } catch (error: any) {
-            toast.error(error?.response?.data?.message || "Access denied");
+        } catch (error) {
+            setError(error instanceof Error || (error && typeof error === "object" && "message" in error)
+                ? String(error.message)
+                : "Access denied");
         } finally {
             setLoading(false);
         }
@@ -74,35 +84,66 @@ export default function LoginPanelPage() {
                             Enter the<br />workspace.
                         </h2>
                         <p className="mt-5 max-w-sm text-sm leading-relaxed text-white/48">
-                            Use your MetaWellness operations code to continue.
+                            {isAdmin ? "Admin and CS sign in with their own account." : "Directors sign in with their access code."}
                         </p>
 
                         <form onSubmit={handleSubmit} className="mt-10 space-y-4">
-                            <label htmlFor="access-code" className="block text-[0.64rem] font-semibold uppercase tracking-[0.18em] text-white/42">
-                                Access code
+                            {isAdmin && (
+                                <div className="space-y-2">
+                                    <label htmlFor="admin-username" className="block text-[0.64rem] font-semibold uppercase tracking-[0.18em] text-white/60">
+                                        Username
+                                    </label>
+                                    <input
+                                        id="admin-username"
+                                        name="username"
+                                        value={username}
+                                        onChange={(event) => setUsername(event.target.value)}
+                                        autoComplete="username"
+                                        autoCapitalize="none"
+                                        spellCheck={false}
+                                        autoFocus
+                                        maxLength={64}
+                                        required
+                                        disabled={loading}
+                                        className="min-h-14 w-full rounded-2xl border border-white/12 bg-white/[0.055] px-5 text-sm text-white outline-none focus:border-[#83a3ff]/70 disabled:opacity-50"
+                                    />
+                                </div>
+                            )}
+                            <label htmlFor={isAdmin ? "admin-password" : "access-code"} className="block text-[0.64rem] font-semibold uppercase tracking-[0.18em] text-white/60">
+                                {isAdmin ? "Password" : "Access code"}
                             </label>
                             <div className="admin-auth-field flex items-center overflow-hidden rounded-2xl border border-white/12 bg-white/[0.055] transition-colors focus-within:border-[#83a3ff]/70">
                                 <input
-                                    id="access-code"
+                                    key={mode}
+                                    id={isAdmin ? "admin-password" : "access-code"}
+                                    name={isAdmin ? "password" : "code"}
                                     type="password"
-                                    value={code}
-                                    onChange={(event) => setCode(event.target.value)}
+                                    value={isAdmin ? password : code}
+                                    onChange={(event) => isAdmin ? setPassword(event.target.value) : setCode(event.target.value)}
                                     placeholder="••••••••"
                                     autoComplete="current-password"
-                                    autoFocus
+                                    autoFocus={!isAdmin}
+                                    maxLength={256}
+                                    required
                                     disabled={loading}
                                     className="min-h-14 min-w-0 flex-1 bg-transparent px-5 text-sm tracking-[0.2em] text-white outline-none placeholder:text-white/20 disabled:opacity-50"
                                 />
                                 <button
                                     type="submit"
-                                    disabled={loading || !code.trim()}
+                                    disabled={loading || !canSubmit}
                                     className="mr-1 grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#83a3ff] text-[#12182a] transition-transform hover:scale-[1.03] disabled:cursor-not-allowed disabled:opacity-35"
-                                    aria-label={loading ? "Verifying access code" : "Enter workspace"}
+                                    aria-label={loading ? "Signing in" : "Enter workspace"}
                                 >
                                     {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
                                 </button>
                             </div>
+                            {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
                         </form>
+
+                        <button type="button" onClick={switchMode} disabled={loading}
+                            className="mt-5 min-h-11 rounded-xl border border-white/20 px-4 text-sm font-medium text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[#83a3ff] disabled:opacity-50">
+                            {isAdmin ? "Login as Director" : "Login as Admin"}
+                        </button>
 
                         <div className="mt-12 flex items-center gap-3 text-[0.65rem] text-white/30">
                             <span className="admin-signal-dot h-1.5 w-1.5" />

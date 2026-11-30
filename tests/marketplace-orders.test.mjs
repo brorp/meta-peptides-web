@@ -74,7 +74,7 @@ test("WhatsApp and Website financial flows are unaffected", () => {
 // Execute the real route handlers against an in-memory database boundary.
 // This checks which values the API actually persists without touching orders,
 // stock, payments, shipment expenses or customer email in the live database.
-function loadRoute(path, initial = current) {
+function loadRoute(path, initial = current, session = { role: "root" }) {
   const state = { order: { ...initial }, writes: [] };
   const supabaseAdmin = {
     from(table) {
@@ -108,7 +108,7 @@ function loadRoute(path, initial = current) {
       successResponse: (data, message, status = 200) => ({ data, message, status }),
       errorResponse: (message, status = 400) => ({ message, status }),
     },
-    "@/lib/admin-api": { requireAdminApiSession: async () => ({ role: "root", response: null }) },
+    "@/lib/admin-api": { requireAdminApiSession: async () => ({ role: session.role, session, response: null }) },
     "@/lib/marketplace-amounts": marketplace,
     "@/lib/order-schema-compat": {
       isMissingCustomerUsernameColumn: () => false,
@@ -158,6 +158,19 @@ test("POST rejects invalid net payouts before creating an order, items or paymen
     const response = await handlers.POST({ json: async () => ({ ...createPayload, marketplace_net_total: net }) });
     assert.equal(response.status, 400);
     assert.equal(state.writes.length, 0);
+  }
+});
+
+test("a manual order takes its PIC from the signed staff session and leaves the owner default for directors", async () => {
+  const staff = { role: "admin", username: "cs:demo", displayName: "Demo CS", discordUserId: "111111111111111111" };
+  for (const session of [staff, { role: "root" }]) {
+    const { handlers, state } = loadRoute("../app/api/admin/orders/route.ts", current, session);
+    const response = await handlers.POST({ json: async () => ({
+      ...createPayload, pic_discord_user_id: "999999999999999999", pic_name: "Spoofed",
+    }) });
+    assert.equal(response.status, 201);
+    assert.equal(state.order.pic_discord_user_id, session.discordUserId);
+    assert.equal(state.order.pic_name, session.displayName);
   }
 });
 

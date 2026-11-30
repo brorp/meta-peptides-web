@@ -270,6 +270,7 @@ export async function POST(req: NextRequest) {
       : "";
 
     const rpcArgs: Record<string, unknown> = {
+      p_discord_user_id: auth.context!.userId,
       p_lead_id: leadId,
       p_shipping_address: shippingAddress,
       p_shipping_regional: shippingRegional,
@@ -280,8 +281,6 @@ export async function POST(req: NextRequest) {
       p_note: note || null,
       p_discord_message_id: auth.context!.messageId,
     };
-    // Extra arguments are sent only when needed, so orders that do not use
-    // them keep working on a database that has not run the newest migration.
     if (isMarketplace) {
       rpcArgs.p_order_source = orderSource;
       rpcArgs.p_marketplace_fee = marketplaceFee;
@@ -290,13 +289,13 @@ export async function POST(req: NextRequest) {
     if (!leadId) rpcArgs.p_buyer_name = buyerName;
 
     const { data: result, error: createError } = await supabaseAdmin.rpc(
-      "create_discord_invoice",
+      "create_discord_invoice_with_pic",
       rpcArgs,
     );
 
     if (createError?.code === "PGRST202") {
       return errorResponse(
-        `Database belum di-update untuk order ${label}${leadId ? "" : " tanpa lead"}. Jalankan migration 20261103090000_allow_marketplace_invoice_without_lead.sql di Supabase.${leadNote}`,
+        `Database belum siap menyimpan PIC invoice. Jalankan migration 20261130090000_add_panel_cs_accounts_and_order_pic.sql di Supabase.${leadNote}`,
         503,
       );
     }

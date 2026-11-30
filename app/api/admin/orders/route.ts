@@ -353,6 +353,10 @@ export async function POST(req: NextRequest) {
             }-${Date.now()}`;
 
         const orderPayload: Record<string, any> = {
+            ...(auth.session?.role === "admin" && {
+                pic_discord_user_id: auth.session.discordUserId,
+                pic_name: auth.session.displayName,
+            }),
             user_id: null,
             is_guest: true,
             total_price: totalPrice,

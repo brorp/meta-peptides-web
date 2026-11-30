@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
     BadgePercent,
     ChevronLeft,
@@ -116,7 +116,6 @@ function AdminSidebar({
     role: AdminRole | null;
 }) {
     const pathname = usePathname();
-    const router = useRouter();
     const groups = useMemo(() => {
         if (role === "root") return ROOT_NAV_GROUPS;
         if (role === "admin") {
@@ -134,8 +133,7 @@ function AdminSidebar({
         try {
             await axios.post("/admin/auth/logout");
             toast.success("Logged out");
-            router.push("/login-panel");
-            router.refresh();
+            window.location.replace("/login-panel");
         } catch {
             toast.error("Logout failed");
         }
