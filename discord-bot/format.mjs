@@ -44,6 +44,17 @@ export function waLink(phone) {
   return digits ? `<https://wa.me/${digits}>` : "-";
 }
 
+// Shopee/Tokopedia leads may have no WhatsApp number (TPC). They are found by
+// their ID instead, which !lead, !updateleads and !invoice accept.
+export function leadContact(lead) {
+  return lead?.whatsapp_phone ? waLink(lead.whatsapp_phone) : `tanpa nomor WA • ID \`${lead?.id || "-"}\``;
+}
+
+// What to type after !lead / !updateleads for this lead.
+export function leadRef(lead) {
+  return lead?.whatsapp_phone || lead?.id || "-";
+}
+
 export function statusLabel(status) {
   return status ? `${STATUS_EMOJI[status] || ""} ${status}`.trim() : "-";
 }
@@ -73,7 +84,7 @@ export function leadInterest(lead) {
 
 export function formatLeadCard(lead) {
   const lines = [
-    `**${lead.full_name}** • ${waLink(lead.whatsapp_phone)} • ${statusLabel(lead.status)}`,
+    `**${lead.full_name}** • ${leadContact(lead)} • ${statusLabel(lead.status)}`,
     `Origin: ${lead.origin} • Chat: ${lead.chat_date} • Customer: ${lead.is_customer ? "ya ✅" : "belum"}`,
     `Interest: ${leadInterest(lead)} • Rejection: ${dash(lead.rejection)}`,
   ];

@@ -26,7 +26,9 @@ import {
   hasWhatsapp,
   isMarketplaceOrder,
   jakartaDate,
+  leadContact,
   leadInterest,
+  leadRef,
   numbered,
   oneLine,
   orderTypeLabel,
@@ -45,9 +47,15 @@ const DATE_RANGE_ARGUMENT =
 const CUSTOMER_RULE_TEXT =
   "Otomatis true begitu ada order lunas dengan nomor WA yang sama, dari !invoice, panel, atau website.";
 
+// Shopee/Tokopedia chats happen inside the marketplace, so the WhatsApp number
+// is often unknown. Same rule as the TPC API (migration 20261204090000).
+const ORIGINS_WITHOUT_WA = ["tokopedia", "shopee"];
+const ORIGINS_WITHOUT_WA_TEXT = ORIGINS_WITHOUT_WA.join("/");
+const isBlankValue = (value) => ["", "-"].includes(String(value ?? "").trim());
+
 // Filled when the lead is created with !newleads.
 const NEW_LEAD_FIELDS = [
-  { name: "wa", description: "Nomor WhatsApp. Boleh 08xx, 62xx, atau +62 xxx", example: "081234567890" },
+  { name: "wa", description: `Nomor WhatsApp. Boleh 08xx, 62xx, atau +62 xxx. Lead dengan origin ${ORIGINS_WITHOUT_WA_TEXT} boleh dikosongkan (atau \`-\`) kalau nomornya tidak diketahui`, example: "081234567890" },
   { name: "name", description: "Nama lead", example: "Budi Santoso" },
   { name: "origin", description: `${ORIGIN_TEXT}. \`existing\` = customer lama dari sebelum ada bot (dipakai otomatis oleh !invoice). Lead dari chat WA otomatis dibuat dengan origin \`ads\`: ganti kalau bukan dari iklan. \`unknown\` = sumber tidak diketahui (data lama)`, example: "ads" },
   { name: "status", description: STATUS_TEXT, example: "hot" },
@@ -77,14 +85,17 @@ export const COMMAND_SPECS = {
   "!newleads": {
     group: "Leads",
     usage: "!newleads",
-    summary: "Tambah lead baru dari chat WhatsApp",
+    summary: "Tambah lead baru dari chat WhatsApp, Shopee, atau Tokopedia",
     positional: false,
-    fields: required(["wa", "name", "origin", "status"], NEW_LEAD_FIELDS),
+    fields: required(["name", "origin", "status"], NEW_LEAD_FIELDS).map((field) =>
+      field.name === "wa" ? { ...field, requiredWhen: `kecuali origin ${ORIGINS_WITHOUT_WA_TEXT}` } : field,
+    ),
     notes: [
       "chat_date boleh tidak ditulis: otomatis tanggal hari ini (WIB). Tulis `chat_date: YYYY-MM-DD` kalau lead sebenarnya mulai chat di hari lain.",
       "is_customer tidak perlu ditulis. Kalau nomor WA ini sudah pernah punya order lunas, lead langsung jadi customer dan tidak masuk !followup.",
       "domicile, goal, dan notes diisi lewat !updateleads setelah lead dibuat.",
       "Satu nomor WA = satu lead. Kalau nomor sudah ada, pakai !updateleads.",
+      `Lead dari ${ORIGINS_WITHOUT_WA_TEXT} yang nomor WA-nya tidak diketahui: kosongkan \`wa\`. Lead seperti ini dicari pakai ID lead (ada di balasan bot) untuk !lead, !updateleads, dan \`lead:\` di !invoice. Kalau nomornya sudah diketahui, isi lewat \`!updateleads <ID>\` + \`wa:\`.`,
       "Kalau interest cocok ke beberapa produk (misal `reta`), tetap disimpan sebagai teks dan bot menampilkan pilihannya.",
     ],
     handler: handleNewLead,
@@ -102,7 +113,7 @@ export const COMMAND_SPECS = {
         example: UPDATE_LEAD_EXAMPLES[field.name],
       })),
       ...UPDATE_ONLY_LEAD_FIELDS,
-      { name: "wa", description: "Ganti nomor WhatsApp lead" },
+      { name: "wa", description: `Ganti nomor WhatsApp lead, atau isi nomor untuk lead ${ORIGINS_WITHOUT_WA_TEXT} yang tadinya tanpa nomor` },
     ],
     freeText: ["notes", "goal"],
     notes: ["Minimal satu field. Field lain tidak berubah.", "`rejection: -`, `interest: -`, atau `notes: -` untuk mengosongkan."],
@@ -190,7 +201,7 @@ export const COMMAND_SPECS = {
     summary: "Closing: buat order + invoice PDF, potong stok, lead jadi customer",
     positional: false,
     fields: [
-      { name: "lead", requiredWhen: "untuk order whatsapp", description: "Nomor WA lead. Customer lama yang sudah pernah order lewat panel/website tidak perlu !newleads dulu: lead dibuat otomatis dari data lama. Order shopee/tokopedia boleh tanpa lead: hapus baris ini dan isi `name`", example: "081234567890" },
+      { name: "lead", requiredWhen: "untuk order whatsapp", description: "Nomor WA lead (atau ID lead, untuk lead shopee/tokopedia tanpa nomor WA). Customer lama yang sudah pernah order lewat panel/website tidak perlu !newleads dulu: lead dibuat otomatis dari data lama. Order shopee/tokopedia boleh tanpa lead: hapus baris ini dan isi `name`", example: "081234567890" },
       { name: "name", requiredWhen: "untuk order shopee/tokopedia tanpa lead", description: "Nama pembeli dari pesanan Shopee/Tokopedia. Hanya dipakai kalau tidak ada lead (nama lead dipakai kalau ada `lead`)" },
       { name: "address", required: true, description: "Alamat lengkap pengiriman", example: "Metland Puri Blok F5 No 21" },
       { name: "city", required: true, description: "Kota/kabupaten, provinsi", example: "Kota Tangerang, Banten" },
@@ -399,16 +410,22 @@ function fieldNames(spec) {
   return (spec.fields || []).map((field) => field.name);
 }
 
-function checkFields(ctx, { requireAll = true } = {}) {
+// alsoMissing: fields that are required only in this case (requiredWhen),
+// with `note` explaining why.
+function checkFields(ctx, { requireAll = true, alsoMissing = [], note = "" } = {}) {
   const { parsed, spec, name } = ctx;
   assertKnownFields(parsed, fieldNames(spec), name);
   if (!requireAll) return;
   const missing = (spec.fields || [])
-    .filter((field) => field.required && !String(parsed.get(field.name) || "").trim())
+    .filter(
+      (field) =>
+        alsoMissing.includes(field.name) ||
+        (field.required && !String(parsed.get(field.name) || "").trim()),
+    )
     .map((field) => field.name);
   if (missing.length) {
     throw new CommandInputError(
-      `Field wajib belum diisi: ${missing.join(", ")}. Ketik \`!help ${name.slice(1)}\` untuk contoh.`,
+      `Field wajib belum diisi: ${missing.join(", ")}.${note ? ` ${note}` : ""} Ketik \`!help ${name.slice(1)}\` untuk contoh.`,
     );
   }
 }
@@ -571,7 +588,14 @@ async function handleNewLead(ctx) {
       `Hapus baris ${misplaced.join(", ")} dari !newleads.\n${hints.join("\n")}`,
     );
   }
-  checkFields(ctx);
+  const origin = String(parsed.get("origin") || "").trim().toLowerCase();
+  const waMissing = isBlankValue(parsed.get("wa")) && !ORIGINS_WITHOUT_WA.includes(origin);
+  checkFields(
+    ctx,
+    waMissing
+      ? { alsoMissing: ["wa"], note: `wa hanya boleh kosong untuk origin ${ORIGINS_WITHOUT_WA_TEXT}.` }
+      : {},
+  );
   checkDateField(parsed.get("chat_date"), "chat_date");
 
   const json = pickFields(parsed, NEW_LEAD_FIELDS.map((field) => field.name));
@@ -579,9 +603,12 @@ async function handleNewLead(ctx) {
   const customerNote = data.lead.is_customer
     ? "\nℹ️ Nomor ini sudah pernah punya order lunas, jadi lead ini langsung jadi customer: tidak masuk !followup, follow up lewat !aftersales / !reorder."
     : "";
+  const noWaNote = data.lead.whatsapp_phone
+    ? ""
+    : `\nℹ️ Lead tanpa nomor WA: pakai ID \`${data.lead.id}\` untuk !lead, !updateleads, dan \`lead:\` di !invoice.`;
   await ctx.reply(
-    `✅ **Lead baru tersimpan**\n${formatLeadCard(data.lead)}${interestWarningText(data)}${customerNote}\n` +
-      `Tambah domicile/goal/notes: \`!updateleads ${data.lead.whatsapp_phone}\``,
+    `✅ **Lead baru tersimpan**\n${formatLeadCard(data.lead)}${interestWarningText(data)}${customerNote}${noWaNote}\n` +
+      `Tambah domicile/goal/notes: \`!updateleads ${leadRef(data.lead)}\``,
   );
 }
 
@@ -637,7 +664,8 @@ async function handleUnignoreWhatsapp(ctx) {
 const CONFIDENCE_TEXT = { high: "yakin", medium: "cukup yakin", low: "ragu" };
 
 function aiSuggestionText(data) {
-  const name = `**${data.full_name}** (${data.whatsapp_phone})`;
+  const ref = data.whatsapp_phone || data.lead_id;
+  const name = `**${data.full_name}** (${ref})`;
   if (data.result === "no_messages") return `ℹ️ ${name}: belum ada chat WhatsApp tersimpan. Chat hanya tersimpan sejak WhatsApp listener jalan.`;
   if (data.result === "not_enough_info") return `ℹ️ ${name}: chat belum cukup untuk dinilai (misalnya baru salam).`;
   if (data.result === "refusal") return `⚠️ ${name}: AI tidak mau menganalisa chat ini. Nilai sendiri dan pakai !updateleads.`;
@@ -659,7 +687,7 @@ function aiSuggestionText(data) {
   if (data.summary) lines.push(oneLine(data.summary, 300));
   const waiting = changes.filter((field) => !(data.applied || []).includes(field));
   if (data.applied?.length) lines.push(`✅ Diterapkan otomatis: ${data.applied.join(", ")}.`);
-  if (waiting.length) lines.push(`Terapkan (${waiting.join(", ")}): \`!applyai ${data.whatsapp_phone}\``);
+  if (waiting.length) lines.push(`Terapkan (${waiting.join(", ")}): \`!applyai ${ref}\``);
   else if (!data.applied?.length) lines.push("Tidak ada yang perlu diubah.");
   return lines.join("\n");
 }
@@ -694,7 +722,7 @@ async function handleFollowup(ctx) {
     sections.push(
       ...numbered(leads, (lead) =>
         [
-          `**${lead.full_name}** • ${waLink(lead.whatsapp_phone)} • ${statusLabel(lead.status)}`,
+          `**${lead.full_name}** • ${leadContact(lead)} • ${statusLabel(lead.status)}`,
           `Due ${lead.due_date} • chat ${lead.chat_date} • ${lead.origin} • PIC ${dash(lead.discord_username)}`,
           `Interest: ${leadInterest(lead)} • Rejection: ${dash(lead.rejection)}`,
           `Notes: ${oneLine(lead.notes)}${lead.goal ? ` • Goal: ${oneLine(lead.goal, 80)}` : ""}`,

@@ -324,7 +324,7 @@ Bagian ini sama dengan isi `!help <command>` di Discord.
 
 ### `!newleads`
 
-Tambah lead baru dari chat WhatsApp.
+Tambah lead baru dari chat WhatsApp, Shopee, atau Tokopedia.
 
 ```text
 !newleads
@@ -338,7 +338,7 @@ rejection: -
 
 | Field | Wajib | Isi |
 | --- | --- | --- |
-| `wa` | **ya** | Nomor WhatsApp. Boleh 08xx, 62xx, atau +62 xxx |
+| `wa` | ya, kecuali origin tokopedia/shopee | Nomor WhatsApp. Boleh 08xx, 62xx, atau +62 xxx. Lead dengan origin tokopedia/shopee boleh dikosongkan (atau `-`) kalau nomornya tidak diketahui |
 | `name` | **ya** | Nama lead |
 | `origin` | **ya** | ads / tokopedia / instagram / threads / tiktok / fnf / shopee / website / existing / unknown. `existing` = customer lama dari sebelum ada bot (dipakai otomatis oleh !invoice). Lead dari chat WA otomatis dibuat dengan origin `ads`: ganti kalau bukan dari iklan. `unknown` = sumber tidak diketahui (data lama) |
 | `status` | **ya** | hot / warm / cold / skip |
@@ -350,6 +350,7 @@ rejection: -
 - is_customer tidak perlu ditulis. Kalau nomor WA ini sudah pernah punya order lunas, lead langsung jadi customer dan tidak masuk !followup.
 - domicile, goal, dan notes diisi lewat !updateleads setelah lead dibuat.
 - Satu nomor WA = satu lead. Kalau nomor sudah ada, pakai !updateleads.
+- Lead dari tokopedia/shopee yang nomor WA-nya tidak diketahui: kosongkan `wa`. Lead seperti ini dicari pakai ID lead (ada di balasan bot) untuk !lead, !updateleads, dan `lead:` di !invoice. Kalau nomornya sudah diketahui, isi lewat `!updateleads <ID>` + `wa:`.
 - Kalau interest cocok ke beberapa produk (misal `reta`), tetap disimpan sebagai teks dan bot menampilkan pilihannya.
 
 ### `!updateleads`
@@ -379,7 +380,7 @@ notes: Tanya dosis, minta dikabari pas gajian
 | `goal` | - | Tujuan pemakaian / keluhan |
 | `notes` | - | Catatan bebas, boleh lebih dari satu baris |
 | `is_customer` | - | true / false. Otomatis true begitu ada order lunas dengan nomor WA yang sama, dari !invoice, panel, atau website. Isi true kalau customer beli tanpa nomor WA yang sama (misal lewat Shopee) supaya tidak muncul di !followup |
-| `wa` | - | Ganti nomor WhatsApp lead |
+| `wa` | - | Ganti nomor WhatsApp lead, atau isi nomor untuk lead tokopedia/shopee yang tadinya tanpa nomor |
 
 - Minimal satu field. Field lain tidak berubah.
 - `rejection: -`, `interest: -`, atau `notes: -` untuk mengosongkan.
@@ -571,7 +572,7 @@ notes: Kirim sebelum jam 3
 
 | Field | Wajib | Isi |
 | --- | --- | --- |
-| `lead` | ya, untuk order whatsapp | Nomor WA lead. Customer lama yang sudah pernah order lewat panel/website tidak perlu !newleads dulu: lead dibuat otomatis dari data lama. Order shopee/tokopedia boleh tanpa lead: hapus baris ini dan isi `name` |
+| `lead` | ya, untuk order whatsapp | Nomor WA lead (atau ID lead, untuk lead shopee/tokopedia tanpa nomor WA). Customer lama yang sudah pernah order lewat panel/website tidak perlu !newleads dulu: lead dibuat otomatis dari data lama. Order shopee/tokopedia boleh tanpa lead: hapus baris ini dan isi `name` |
 | `name` | ya, untuk order shopee/tokopedia tanpa lead | Nama pembeli dari pesanan Shopee/Tokopedia. Hanya dipakai kalau tidak ada lead (nama lead dipakai kalau ada `lead`) |
 | `address` | **ya** | Alamat lengkap pengiriman |
 | `city` | **ya** | Kota/kabupaten, provinsi |

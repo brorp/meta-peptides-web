@@ -224,6 +224,51 @@ test("!newleads lists missing required fields", async () => {
   );
 });
 
+test("!newleads: wa is still required for origins outside tokopedia/shopee", async () => {
+  for (const wa of ["", "-"]) {
+    await assert.rejects(
+      run(`!newleads\nwa: ${wa}\nname: Budi\norigin: ads`),
+      (error) =>
+        error instanceof CommandInputError &&
+        /Field wajib belum diisi: wa, status\. wa hanya boleh kosong untuk origin tokopedia\/shopee\./.test(error.message),
+    );
+  }
+  await assert.rejects(
+    run("!newleads\nname: Budi\norigin: instagram\nstatus: warm"),
+    (error) => error instanceof CommandInputError && /Field wajib belum diisi: wa\./.test(error.message),
+  );
+});
+
+test("!newleads: tokopedia/shopee lead without wa uses the lead ID", async () => {
+  const lead = {
+    id: "0b6f1c9e-1d2a-4c3b-9a8e-7f6d5c4b3a21", full_name: "tokped_budi", whatsapp_phone: null,
+    status: "warm", origin: "tokopedia", chat_date: "2026-12-04", is_customer: false,
+    interest_text: "Retatrutide 10 mg", product: null,
+  };
+  for (const [waLine, origin] of [["wa:\n", "tokopedia"], ["wa: -\n", "Shopee"], ["", "tokopedia"]]) {
+    const { calls, replies } = await run(
+      `!newleads\n${waLine}name: tokped_budi\norigin: ${origin}\nstatus: warm\ninterest: Retatrutide 10 mg\nrejection:`,
+      { "POST /api/bot/leads": { lead } },
+    );
+    assert.equal(calls[0].json.origin, origin);
+    assert.match(replies[0].text, /tanpa nomor WA • ID `0b6f1c9e-1d2a-4c3b-9a8e-7f6d5c4b3a21`/);
+    assert.match(replies[0].text, /pakai ID `0b6f1c9e-1d2a-4c3b-9a8e-7f6d5c4b3a21` untuk !lead, !updateleads/);
+    assert.match(replies[0].text, /`!updateleads 0b6f1c9e-1d2a-4c3b-9a8e-7f6d5c4b3a21`/);
+    assert.doesNotMatch(replies[0].text, /wa\.me/);
+  }
+});
+
+test("!followup shows the lead ID when there is no WhatsApp number", async () => {
+  const lead = {
+    id: "lead-1", full_name: "tokped_budi", whatsapp_phone: null, status: "warm", origin: "tokopedia",
+    chat_date: "2026-12-03", due_date: "2026-12-04", discord_username: "zahra", product: null,
+  };
+  const { replies } = await run("!followup 2026-12-04", {
+    "GET /api/bot/followups": { groups: { h1: [lead], h3: [], h7: [] } },
+  });
+  assert.match(replies[0].text, /\*\*tokped_budi\*\* • tanpa nomor WA • ID `lead-1`/);
+});
+
 test("!invoice posts items, attaches PDF and sends customer text", async () => {
   const { calls, replies, plains } = await run(
     `!invoice
