@@ -12,8 +12,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import makeWASocket, {
   Browsers,
+  DEFAULT_CONNECTION_CONFIG,
   DisconnectReason,
-  fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
   useMultiFileAuthState,
 } from "baileys";
 import pino from "pino";
@@ -318,6 +319,7 @@ let socket = null;
 let retryTimer = null;
 let reconnectDelay = 5_000;
 let alertedDown = false;
+let waWebVersion = DEFAULT_CONNECTION_CONFIG.version;
 // Why the next "logged out" happens: "discord" (!walogout) or "wrong_number".
 let intentionalLogout = null;
 // The auth state of the current socket, reused when WhatsApp asks for a
@@ -371,10 +373,17 @@ async function connect({ pairingPhone = null, fresh = false, reuseAuth = false }
   // Left by a pairing code that was never entered: start over.
   if (!isLinked(state.creds) && state.creds.me && !fresh && !reuseAuth) return connect({ pairingPhone, fresh: true });
   authCache = auth;
-  const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
+  // Resolve the current revision from WhatsApp Web. The Baileys repository
+  // lookup can return a bundled revision that WhatsApp rejects with 405.
+  const latest = await fetchLatestWaWebVersion({
+    cache: "no-store",
+    signal: AbortSignal.timeout(8_000),
+  }).catch(() => null);
   if (gen !== generation) return;
 
-  wa.waVersion = version ? version.join(".") : wa.waVersion;
+  if (latest?.isLatest) waWebVersion = latest.version;
+  else log(`Gagal mengecek versi WhatsApp Web, memakai ${waWebVersion.join(".")}`);
+  wa.waVersion = waWebVersion.join(".");
   wa.linked = isLinked(state.creds);
   if (!wa.linked && !wa.login) wa.login = { source: "boot", startedAt: nowIso() };
   wa.pairing = pairingPhone ? { phone: pairingPhone, code: null, error: null, requested: false } : null;
@@ -382,7 +391,7 @@ async function connect({ pairingPhone = null, fresh = false, reuseAuth = false }
 
   const sock = makeWASocket({
     auth: state,
-    ...(version ? { version } : {}),
+    version: waWebVersion,
     logger,
     browser: Browsers.ubuntu("MetaWellness Leads"),
     // Stay "offline" so the CS phone keeps getting notifications.
