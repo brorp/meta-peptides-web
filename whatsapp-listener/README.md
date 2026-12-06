@@ -107,6 +107,7 @@ Keamanan:
 | --- | --- |
 | Discord: "ter-logout" | Linked device dihapus dari HP, atau dilepas WhatsApp. `!walogin` di `#whatsapp-settings`. Sesi lama dipindah ke `auth-loggedout-…`; boleh dihapus. |
 | Discord: "belum login" | Listener jalan tanpa sesi (pertama kali, atau QR tidak di-scan). `!walogin`. |
+| WhatsApp menolak koneksi dengan 405 | Listener mengambil versi dari WhatsApp Web pada setiap percobaan dan memakai versi terakhir yang diterima jika pengecekan gagal. Selama pembuatan QR, listener mencoba ulang setelah 5, 15, dan 30 detik. Sesi yang masih tercatat terus mencoba menyambung dengan jeda hingga 2 menit. Jika WhatsApp mencabut sesi, listener menyiapkan QR baru untuk ditautkan dari HP CS. |
 | Discord: "ada listener lain" | Ada dua proses yang memakai sesi yang sama. Pastikan hanya satu yang jalan (`pm2 list`, `systemctl status`), lalu `!warestart`. |
 | Discord: "terputus, sedang mencoba tersambung lagi" | Internet VPS atau server WhatsApp bermasalah. Listener mencoba lagi sendiri; kalau lama, `!warestart`. Pesan saat terputus tidak diproses kalau umurnya sudah lebih dari 15 menit; cek chat di HP dan pakai `!newleads` kalau perlu. |
 | Ganti nomor CS | `!walogout ya`, ganti `WA_EXPECTED_PHONE` di `.env`, restart service, lalu `!walogin` dari HP nomor baru. |

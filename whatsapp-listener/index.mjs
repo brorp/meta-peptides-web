@@ -24,6 +24,7 @@ import { createContactSync } from "./contacts.mjs";
 import { ControlError, DEFAULT_SOCKET_PATH, createControlServer, listenControl, normalizePhone } from "./control.mjs";
 import { analysisDigest, isDiscordWebhookUrl, leadCardText, postDiscord } from "./discord.mjs";
 import { mapMessage, parseAdTextPatterns, parseJid } from "./mapper.mjs";
+import { createWaWebVersionResolver } from "./wa-web-version.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const AUTH_DIR = path.join(here, "auth");
@@ -53,6 +54,12 @@ if (process.env.WA_EXPECTED_PHONE && !expectedPhone) {
 }
 
 const log = (...parts) => console.log(new Date().toISOString(), ...parts);
+const versionResolver = createWaWebVersionResolver({
+  fetchVersion: fetchLatestWaWebVersion,
+  bundledVersion: DEFAULT_CONNECTION_CONFIG.version,
+  cacheFile: path.join(here, ".wa-web-version.json"),
+  log,
+});
 const nowIso = () => new Date().toISOString();
 // Lead cards, the analysis digest and @lid warnings: the leads channel.
 const notify = (text) => postDiscord(webhookUrl, text);
@@ -319,7 +326,8 @@ let socket = null;
 let retryTimer = null;
 let reconnectDelay = 5_000;
 let alertedDown = false;
-let waWebVersion = DEFAULT_CONNECTION_CONFIG.version;
+const VERSION_REJECTED = 405;
+const PAIRING_VERSION_RETRY_MS = [5_000, 15_000, 30_000];
 // Why the next "logged out" happens: "discord" (!walogout) or "wrong_number".
 let intentionalLogout = null;
 // The auth state of the current socket, reused when WhatsApp asks for a
@@ -355,7 +363,7 @@ function scheduleConnect(ms, options) {
   retryTimer = setTimeout(() => connect(options).catch(fatal), ms);
 }
 
-async function connect({ pairingPhone = null, fresh = false, reuseAuth = false } = {}) {
+async function connect({ pairingPhone = null, fresh = false, reuseAuth = false, versionRetries = 0 } = {}) {
   stopSocket();
   const gen = generation;
   setState("connecting");
@@ -373,25 +381,18 @@ async function connect({ pairingPhone = null, fresh = false, reuseAuth = false }
   // Left by a pairing code that was never entered: start over.
   if (!isLinked(state.creds) && state.creds.me && !fresh && !reuseAuth) return connect({ pairingPhone, fresh: true });
   authCache = auth;
-  // Resolve the current revision from WhatsApp Web. The Baileys repository
-  // lookup can return a bundled revision that WhatsApp rejects with 405.
-  const latest = await fetchLatestWaWebVersion({
-    cache: "no-store",
-    signal: AbortSignal.timeout(8_000),
-  }).catch(() => null);
+  wa.linked = isLinked(state.creds);
+  const version = await versionResolver.resolve();
   if (gen !== generation) return;
 
-  if (latest?.isLatest) waWebVersion = latest.version;
-  else log(`Gagal mengecek versi WhatsApp Web, memakai ${waWebVersion.join(".")}`);
-  wa.waVersion = waWebVersion.join(".");
-  wa.linked = isLinked(state.creds);
+  wa.waVersion = version.join(".");
   if (!wa.linked && !wa.login) wa.login = { source: "boot", startedAt: nowIso() };
   wa.pairing = pairingPhone ? { phone: pairingPhone, code: null, error: null, requested: false } : null;
   wa.qr = null;
 
   const sock = makeWASocket({
     auth: state,
-    version: waWebVersion,
+    version,
     logger,
     browser: Browsers.ubuntu("MetaWellness Leads"),
     // Stay "offline" so the CS phone keeps getting notifications.
@@ -406,7 +407,9 @@ async function connect({ pairingPhone = null, fresh = false, reuseAuth = false }
 
   sock.ev.on("creds.update", saveCreds);
   sock.ev.on("connection.update", (update) => {
-    onConnectionUpdate(sock, gen, update).catch((error) => log("connection.update error:", error?.message || error));
+    if (gen !== generation) return;
+    if (update.qr || update.connection === "open") versionResolver.rememberAccepted(version);
+    onConnectionUpdate(sock, gen, update, versionRetries).catch((error) => log("connection.update error:", error?.message || error));
   });
   sock.ev.on("messages.upsert", ({ messages }) => {
     if (gen !== generation) return;
@@ -414,7 +417,7 @@ async function connect({ pairingPhone = null, fresh = false, reuseAuth = false }
   });
 }
 
-async function onConnectionUpdate(sock, gen, update) {
+async function onConnectionUpdate(sock, gen, update, versionRetries) {
   if (gen !== generation) return;
 
   if (update.qr) {
@@ -489,6 +492,7 @@ async function onConnectionUpdate(sock, gen, update) {
   }
   if (code === DisconnectReason.loggedOut) {
     const reason = intentionalLogout;
+    const wasLinked = wa.linked;
     intentionalLogout = null;
     moveAuthAside();
     wa.login = null;
@@ -497,8 +501,21 @@ async function onConnectionUpdate(sock, gen, update) {
     setState("needs_login");
     log(`ter-logout${reason ? ` (${reason})` : ""}`);
     if (!reason) {
+      // WhatsApp revoked a previously linked session. Offer a fresh QR once.
+      // Deliberate logout and rejection of an unlinked device stay idle.
+      if (wasLinked) scheduleConnect(1_500);
       await notifySettings("⚠️ WhatsApp listener ter-logout (linked device dihapus dari HP, atau dilepas WhatsApp). Chat baru tidak jadi lead otomatis sampai login lagi: ketik `!walogin` di channel whatsapp-settings.");
     }
+    return;
+  }
+  const versionRetryDelay = PAIRING_VERSION_RETRY_MS[versionRetries];
+  if (!wa.linked && code === VERSION_REJECTED && versionRetryDelay !== undefined) {
+    // Keep the current login request alive so Discord gets the next QR.
+    // connect() fetches the current revision again and reuses this auth state.
+    const pairingPhone = wa.pairing?.phone || null;
+    setState("connecting");
+    log(`WhatsApp menolak versi ${wa.waVersion} (405), cek ulang dalam ${versionRetryDelay / 1000} detik`);
+    scheduleConnect(versionRetryDelay, { pairingPhone, reuseAuth: true, versionRetries: versionRetries + 1 });
     return;
   }
   if (!wa.linked) {
@@ -622,7 +639,7 @@ const controlRoutes = {
   "POST /logout": async () => {
     if (!wa.linked) {
       // Cancel a QR that is still showing.
-      if (wa.login) {
+      if (wa.login || retryTimer) {
         stopSocket();
         wa.login = null;
         wa.pairing = null;

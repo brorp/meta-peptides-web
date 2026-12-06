@@ -5,3 +5,4 @@ node_modules/
 .env
 # Local control socket for the Discord bot.
 control.sock
+.wa-web-version.json*
